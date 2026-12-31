@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>RandomRanker</AssemblyName>
+    <RootNamespace>RandomRanker</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <EnableWindowsFormsAnalyzer>false</EnableWindowsFormsAnalyzer>
+    <NoWarn>CS8618;CS8602;CS8604;WFO1000;WFO0003;CA1416;CS7035</NoWarn>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <Company>唐县公交vlog-bilibili</Company>
+    <Product>随机排名器</Product>
+    <Copyright>唐县公交vlog-bilibili Copyright © 2026保留所有权利</Copyright>
+    <AssemblyTitle>随机排名器</AssemblyTitle>
+    <Description>随机打乱排名 · OCR 名单识别 · 摄像头拍照识别 · 深色/浅色主题 · 导出 Word/Markdown/CSV</Description>
+    <Version>1.2.1</Version>
+    <AssemblyVersion>1.2.1.0</AssemblyVersion>
+    <FileVersion>1.2.1.0 rc-1 Snapshot8</FileVersion>
+    <InformationalVersion>1.2.1.0 rc-1 Snapshot8</InformationalVersion>
+  </PropertyGroup>
+</Project>

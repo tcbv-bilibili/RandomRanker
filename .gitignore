@@ -1,0 +1,12 @@
+# 编译产物 / Build output
+bin/
+obj/
+dist/
+.vs/
+*.user
+
+# 可执行文件 / Executables
+*.exe
+
+# 激活码清单（含明文激活码，禁止提交）/ License codes (DO NOT COMMIT)
+激活码清单.txt

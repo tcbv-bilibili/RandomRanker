@@ -72,9 +72,8 @@ dotnet publish RandomRanker.csproj -c Release -r win-x64 --self-contained true `
 - **GitHub** — 源码托管与版本发布
 - **北京春田知韵科技有限公司** — 特别鸣谢
 - **sps 静态网页托管**（sps.yy-gp.com）— 静态网页托管服务
-- **何桂双** — 个人特别致谢，感谢一路以来的支持与帮助
 
-Thanks to Microsoft (Windows platform, .NET, WinRT OCR & camera), GitHub (source hosting and releases), Beijing Chuntian Zhiyun Technology Co., Ltd., sps static web hosting (sps.yy-gp.com), and He Guishuang for personal support.
+Thanks to Microsoft (Windows platform, .NET, WinRT OCR & camera), GitHub (source hosting and releases), Beijing Chuntian Zhiyun Technology Co., Ltd., sps static web hosting (sps.yy-gp.com).
 
 ## 关于作者 · Author
 

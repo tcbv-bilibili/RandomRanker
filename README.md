@@ -18,7 +18,6 @@ A lightweight offline Windows utility that shuffles name lists into a fair, repr
 - **个性化设置 / Personalization**：自定义窗口标题，快捷访问作者 B 站主页与个人博客。
 - **离线激活 / Offline Activation**：2000 个 256 位一机一码激活码 + 个人主激活码（多机通用），全程离线校验。
 - **取消激活 / Deactivate**：可在「设置」中取消本机激活，取消后软件自动重启并返回激活界面；一机一码同时解除本机绑定。
-- **隐藏彩蛋 / Hidden Easter Eggs**：连续点击左上角 🏆 图标 7 次（或按 `Ctrl+Alt+E`）可依次查看三条彩蛋。
 
 ## 激活与购买 · Activation & Purchase
 
@@ -71,9 +70,9 @@ dotnet publish RandomRanker.csproj -c Release -r win-x64 --self-contained true `
 - **Microsoft** — Windows 平台、.NET 与 WinRT OCR / 摄像头能力
 - **GitHub** — 源码托管与版本发布
 - **北京春田知韵科技有限公司** — 特别鸣谢
-- **sps 静态网页托管**（sps.yy-gp.com）— 静态网页托管服务
+- **SPS 静态网页托管**（sps.yy-gp.com）— 静态网页托管服务
 
-Thanks to Microsoft (Windows platform, .NET, WinRT OCR & camera), GitHub (source hosting and releases), Beijing Chuntian Zhiyun Technology Co., Ltd., sps static web hosting (sps.yy-gp.com).
+Thanks to Microsoft (Windows platform, .NET, WinRT OCR & camera), GitHub (source hosting and releases), Beijing Chuntian Zhiyun Technology Co., Ltd., SPS static web hosting (sps.yy-gp.com).
 
 ## 关于作者 · Author
 

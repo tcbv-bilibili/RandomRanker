@@ -21,7 +21,7 @@ public static class Exporter
 
     // ───────────────────────── Word (.docx) ─────────────────────────
 
-    public static string ExportDocx(IReadOnlyList<RankItem> items, string path, string title = TitleDefault)
+    public static string ExportDocx(IReadOnlyList<RankItem> items, string path, string title = TitleDefault, int groupSize = 1)
     {
         XNamespace w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -74,20 +74,42 @@ public static class Exporter
                 new XElement(w + "p", pPr, Run(text, bold, "21", color)));
         }
 
-        // 表格：名次 | 条目
+        // 表格：名次 | （组别）| 条目
+        var gs = Math.Max(1, groupSize);
+        var grouped = gs > 1;
+        const int rankW = 1700, groupW = 1600, itemWGrouped = 5726, itemWFull = 7226, rankWFull = 1800;
+        var rankWidth = grouped ? rankW : rankWFull;
+        var itemWidth = grouped ? itemWGrouped : itemWFull;
+
+        var headerCells = new List<XElement>
+        {
+            Cell("名次", true, "center", rankWidth, "EEF2FF", "3730A3")
+        };
+        if (grouped) headerCells.Add(Cell("组别", true, "center", groupW, "EEF2FF", "3730A3"));
+        headerCells.Add(Cell("条目", true, "left", itemWidth, "EEF2FF", "3730A3"));
+
         var rows = new List<XElement>
         {
-            new(w + "tr",
-                new XElement(w + "trPr", new XElement(w + "tblHeader")),
-                Cell("名次", true, "center", 1800, "EEF2FF", "3730A3"),
-                Cell("条目", true, "left", 7226, "EEF2FF", "3730A3"))
+            new(w + "tr", new XElement(w + "trPr", new XElement(w + "tblHeader")), headerCells)
         };
-        foreach (var it in items)
+        for (var i = 0; i < items.Count; i++)
         {
-            rows.Add(new XElement(w + "tr",
-                Cell(it.Rank.ToString(), true, "center", 1800, null, "4F46E5"),
-                Cell(it.Text, false, "left", 7226)));
+            var it = items[i];
+            var cells = new List<XElement>
+            {
+                Cell(it.Rank.ToString(), true, "center", rankWidth, null, "4F46E5")
+            };
+            if (grouped) cells.Add(Cell($"第 {i / gs + 1} 组", true, "center", groupW, null, "4F46E5"));
+            cells.Add(Cell(it.Text, false, "left", itemWidth));
+            rows.Add(new XElement(w + "tr", cells));
         }
+
+        var gridCols = new List<XElement>
+        {
+            new(w + "gridCol", new XAttribute(w + "w", rankWidth))
+        };
+        if (grouped) gridCols.Add(new XElement(w + "gridCol", new XAttribute(w + "w", groupW)));
+        gridCols.Add(new XElement(w + "gridCol", new XAttribute(w + "w", itemWidth)));
 
         var table = new XElement(w + "tbl",
             new XElement(w + "tblPr",
@@ -100,16 +122,16 @@ public static class Exporter
                     new XAttribute(w + "lastRow", "0"), new XAttribute(w + "firstColumn", "1"),
                     new XAttribute(w + "lastColumn", "0"), new XAttribute(w + "noHBand", "0"),
                     new XAttribute(w + "noVBand", "1"))),
-            new XElement(w + "tblGrid",
-                new XElement(w + "gridCol", new XAttribute(w + "w", "1800")),
-                new XElement(w + "gridCol", new XAttribute(w + "w", "7226"))),
+            new XElement(w + "tblGrid", gridCols),
             rows);
+
+        var summary = $"生成时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    参与数量：{items.Count} 条";
+        if (grouped) summary += $"    分组：每组 {gs} 项（共 {GroupCount(items.Count, gs)} 组）";
+        summary += "    排名方式：随机打乱（Fisher–Yates）";
 
         var body = new XElement(w + "body",
             Para("center", "80", Run(title, true, "40")),
-            Para("center", "240", Run(
-                $"生成时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    参与数量：{items.Count} 条    排名方式：随机打乱（Fisher–Yates）",
-                color: "6B7280", halfPoints: "19")),
+            Para("center", "240", Run(summary, color: "6B7280", halfPoints: "19")),
             table,
             Para("center", "0", Run(
                 "本结果由「随机排名器」使用密码学安全随机源打乱生成，仅作抽奖、分组等用途参考。",
@@ -209,19 +231,35 @@ public static class Exporter
 
     // ───────────────────────── Markdown ─────────────────────────
 
-    public static string ExportMarkdown(IReadOnlyList<RankItem> items, string path, string title = TitleDefault)
+    public static string ExportMarkdown(IReadOnlyList<RankItem> items, string path, string title = TitleDefault, int groupSize = 1)
     {
+        var gs = Math.Max(1, groupSize);
+        var grouped = gs > 1;
         var sb = new StringBuilder();
         sb.AppendLine($"# {title}");
         sb.AppendLine();
         sb.AppendLine($"- 生成时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"- 参与数量：{items.Count} 条");
+        if (grouped) sb.AppendLine($"- 分组：每组 {gs} 项（共 {GroupCount(items.Count, gs)} 组）");
         sb.AppendLine("- 排名方式：随机打乱（Fisher–Yates）");
         sb.AppendLine();
-        sb.AppendLine("| 名次 | 条目 |");
-        sb.AppendLine("| :---: | --- |");
-        foreach (var it in items)
-            sb.AppendLine($"| {it.Rank} | {EscapeMd(it.Text)} |");
+        if (grouped)
+        {
+            sb.AppendLine("| 名次 | 组别 | 条目 |");
+            sb.AppendLine("| :---: | :---: | --- |");
+            for (var i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                sb.AppendLine($"| {it.Rank} | 第 {i / gs + 1} 组 | {EscapeMd(it.Text)} |");
+            }
+        }
+        else
+        {
+            sb.AppendLine("| 名次 | 条目 |");
+            sb.AppendLine("| :---: | --- |");
+            foreach (var it in items)
+                sb.AppendLine($"| {it.Rank} | {EscapeMd(it.Text)} |");
+        }
         sb.AppendLine();
         sb.AppendLine("> 本结果由「随机排名器」使用密码学安全随机源打乱生成。");
 
@@ -231,17 +269,27 @@ public static class Exporter
         return path;
     }
 
+    private static int GroupCount(int count, int groupSize) => (count + groupSize - 1) / groupSize;
+
     private static string EscapeMd(string s)
         => (s ?? string.Empty).Replace("|", "\\|").Replace("\r\n", "<br>").Replace("\n", "<br>").Replace("\r", "<br>");
 
     // ───────────────────────── CSV ─────────────────────────
 
-    public static string ExportCsv(IReadOnlyList<RankItem> items, string path)
+    public static string ExportCsv(IReadOnlyList<RankItem> items, string path, int groupSize = 1)
     {
+        var gs = Math.Max(1, groupSize);
+        var grouped = gs > 1;
         var sb = new StringBuilder();
-        sb.AppendLine("名次,条目");
-        foreach (var it in items)
-            sb.AppendLine($"{it.Rank},\"{CsvQuote(it.Text)}\"");
+        sb.AppendLine(grouped ? "名次,组别,条目" : "名次,条目");
+        for (var i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
+            if (grouped)
+                sb.AppendLine($"{it.Rank},\"第 {i / gs + 1} 组\",\"{CsvQuote(it.Text)}\"");
+            else
+                sb.AppendLine($"{it.Rank},\"{CsvQuote(it.Text)}\"");
+        }
 
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);

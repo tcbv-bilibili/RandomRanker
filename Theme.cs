@@ -98,6 +98,8 @@ public static class ThemeManager
         public string ThemeMode { get; set; } = ModeAuto;
         public string Language { get; set; } = L.DefaultLanguage;
         public string WindowTitle { get; set; } = string.Empty;
+        public bool GroupEnabled { get; set; } = false;
+        public int GroupSize { get; set; } = 2;
     }
 
     public static Config LoadConfig()
@@ -112,6 +114,8 @@ public static class ThemeManager
             if (!L.Exists(cfg.Language)) cfg.Language = L.DefaultLanguage;
             cfg.WindowTitle = (cfg.WindowTitle ?? string.Empty).Trim();
             if (cfg.WindowTitle.Length > 80) cfg.WindowTitle = cfg.WindowTitle[..80];
+            if (cfg.GroupSize < 2) cfg.GroupSize = 2;
+            if (cfg.GroupSize > 9999) cfg.GroupSize = 9999;
             return cfg;
         }
         catch { return new Config(); }

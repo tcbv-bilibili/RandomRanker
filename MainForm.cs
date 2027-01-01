@@ -24,6 +24,10 @@ public sealed class MainForm : Form
 
     private Label _lblBadge = null!, _lblTitle = null!, _lblSubtitle = null!;
     private Label _lblInputTitle = null!, _lblCount = null!, _lblResultTitle = null!, _lblResultHint = null!, _lblStatus = null!;
+    private Label _lblGroupSize = null!;
+    private NumericUpDown _numGroupSize = null!;
+    private FlatButton _btnGroupToggle = null!;
+    private Panel _groupBar = null!;
     private CardPanel _cardInput = null!, _cardResult = null!;
     private InputBox _input = null!;
     private DataGridView _grid = null!;
@@ -35,6 +39,8 @@ public sealed class MainForm : Form
     private Rectangle _normalBounds = Rectangle.Empty;
     private FormWindowState _lastWindowState = FormWindowState.Normal;
     private bool _restoringNormal;
+    private int _badgeClickCount;
+    private int _eggIndex;
     private System.Windows.Forms.Timer? _restoreFixTimer;
     private bool _resizing;
     private int _resizeHit;
@@ -109,6 +115,7 @@ public sealed class MainForm : Form
         L.SetLanguage(_config.Language);
 
         BuildUi();
+        _numGroupSize.Value = Math.Clamp(_config.GroupSize, 2, 9999);
 
         var ok = OcrService.IsAvailable(out var desc);
         _ocrAvailable = ok;
@@ -200,7 +207,7 @@ public sealed class MainForm : Form
         _capMax.BringToFront();
         _capClose.BringToFront();
 
-        foreach (var dragArea in new Control[] { _header, _lblBadge, _lblTitle, _lblSubtitle })
+        foreach (var dragArea in new Control[] { _header, _lblTitle, _lblSubtitle })
         {
             dragArea.MouseDown += (_, e) =>
             {
@@ -209,6 +216,20 @@ public sealed class MainForm : Form
                 else WindowFx.BeginDrag(this);
             };
         }
+
+        // 隐藏彩蛋：连续点击左上角 🏆 图标 7 次，依次展示三条彩蛋（Ctrl+Alt+E 也可触发）
+        _lblBadge.MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            _badgeClickCount++;
+            if (_badgeClickCount >= 7)
+            {
+                _badgeClickCount = 0;
+                BeginInvoke(new Action(ShowNextEasterEgg));
+                return;
+            }
+            WindowFx.BeginDrag(this);
+        };
 
         _header.Resize += (_, _) => LayoutHeaderButtons();
 
@@ -286,6 +307,37 @@ public sealed class MainForm : Form
         _resultHeader.Controls.Add(_lblResultTitle);
         _resultHeader.Controls.Add(_lblResultHint);
 
+        // 分组设置栏：可选功能，默认关闭
+        _groupBar = new Panel { Dock = DockStyle.Top, Height = 34 };
+        _btnGroupToggle = new FlatButton("Grouping: Off")
+        {
+            Location = new Point(0, 1),
+            Size = new Size(122, 30),
+            Font = new Font("Microsoft YaHei UI", 9f)
+        };
+        _btnGroupToggle.Click += (_, _) => ToggleGrouping();
+        _lblGroupSize = new Label
+        {
+            Font = new Font("Microsoft YaHei UI", 9f),
+            AutoSize = true,
+            Location = new Point(132, 7),
+            BackColor = Color.Transparent
+        };
+        _numGroupSize = new NumericUpDown
+        {
+            Minimum = 2,
+            Maximum = 9999,
+            Value = 2,
+            Location = new Point(220, 1),
+            Size = new Size(78, 30),
+            Font = new Font("Microsoft YaHei UI", 10f),
+            TextAlign = HorizontalAlignment.Center
+        };
+        _numGroupSize.ValueChanged += (_, _) => OnGroupSizeChanged();
+        _groupBar.Controls.Add(_btnGroupToggle);
+        _groupBar.Controls.Add(_lblGroupSize);
+        _groupBar.Controls.Add(_numGroupSize);
+
         _grid = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -326,11 +378,23 @@ public sealed class MainForm : Form
         {
             Name = "rank",
             HeaderText = "名次",
-            FillWeight = 16,
-            SortMode = DataGridViewColumnSortMode.NotSortable,
+            FillWeight = 16,            SortMode = DataGridViewColumnSortMode.NotSortable,
             DefaultCellStyle = new DataGridViewCellStyle
             {
                 Font = _rankFont,
+                Alignment = DataGridViewContentAlignment.MiddleCenter,
+                Padding = new Padding(0)
+            },
+            HeaderCell = { Style = { Alignment = DataGridViewContentAlignment.MiddleCenter, Padding = new Padding(0) } }
+        };
+        var colGroup = new DataGridViewTextBoxColumn
+        {
+            Name = "group",
+            HeaderText = "组别",
+            FillWeight = 18,
+            SortMode = DataGridViewColumnSortMode.NotSortable,
+            DefaultCellStyle = new DataGridViewCellStyle
+            {
                 Alignment = DataGridViewContentAlignment.MiddleCenter,
                 Padding = new Padding(0)
             },
@@ -340,12 +404,13 @@ public sealed class MainForm : Form
         {
             Name = "item",
             HeaderText = "条目",
-            FillWeight = 84,
+            FillWeight = 66,
             SortMode = DataGridViewColumnSortMode.NotSortable
         };
-        _grid.Columns.AddRange(colRank, colItem);
+        _grid.Columns.AddRange(colRank, colGroup, colItem);
 
         _cardResult.Controls.Add(_grid);
+        _cardResult.Controls.Add(_groupBar);
         _cardResult.Controls.Add(_resultHeader);
 
         main.Controls.Add(_cardInput, 0, 0);
@@ -489,12 +554,14 @@ public sealed class MainForm : Form
         _btnThemeLight.Text = L.T("ThemeLight");
         _btnThemeDark.Text = L.T("ThemeDark");
         _btnSettings.Text = "⚙ " + L.T("BtnSettings");
-        _grid.Columns[0].HeaderText = L.T("ColRank");
-        _grid.Columns[1].HeaderText = L.T("ColItem");
+        _grid.Columns["rank"].HeaderText = L.T("ColRank");
+        _grid.Columns["group"].HeaderText = L.T("ColGroup");
+        _grid.Columns["item"].HeaderText = L.T("ColItem");
+        _lblGroupSize.Text = L.T("LblGroupSize");
+        UpdateGroupControls();
 
-        _lblResultHint.Text = _ranked.Count == 0
-            ? L.T("NotGenerated")
-            : L.F("ResultHintFmt", _resultCount, _resultTime);
+        if (_ranked.Count > 0) RenderGrid();
+        UpdateResultHint();
 
         RefreshCount();
 
@@ -506,6 +573,7 @@ public sealed class MainForm : Form
         ResumeLayout(true);
         LayoutHeaderButtons();
         LayoutInputFooter();
+        LayoutGroupBar();
         LayoutBottom();
     }
 
@@ -567,6 +635,10 @@ public sealed class MainForm : Form
         _inputHeader.BackColor = p.Card;
         _inputFooter.BackColor = p.Card;
         _resultHeader.BackColor = p.Card;
+        _groupBar.BackColor = p.Card;
+        _lblGroupSize.ForeColor = p.Muted;
+        _numGroupSize.BackColor = p.InputBg;
+        _numGroupSize.ForeColor = p.Text;
         _lblInputTitle.ForeColor = p.Text;
         _lblCount.ForeColor = p.Muted;
         _lblResultTitle.ForeColor = p.Text;
@@ -587,6 +659,7 @@ public sealed class MainForm : Form
         ThemeToggle(_btnThemeLight, _config.ThemeMode == ThemeManager.ModeLight);
         ThemeToggle(_btnThemeDark, _config.ThemeMode == ThemeManager.ModeDark);
         _btnSettings.SetColors(p.CardAlt, p.Text, p.GhostHover, p.Border);
+        ThemeGroupButton();
 
         _lblStatus.ForeColor = p.Muted;
 
@@ -605,6 +678,7 @@ public sealed class MainForm : Form
     {
         WindowFx.Apply(this, _p.IsDark, 10);
         if (_input.Box.IsHandleCreated) WindowFx.SetControlTheme(_input.Box.Handle, _p.IsDark);
+        if (_numGroupSize.IsHandleCreated) WindowFx.SetControlTheme(_numGroupSize.Handle, _p.IsDark);
         Invalidate();
     }
 
@@ -634,6 +708,9 @@ public sealed class MainForm : Form
         _grid.Columns[0].DefaultCellStyle.ForeColor = p.Accent;
         _grid.Columns[0].DefaultCellStyle.SelectionForeColor = p.Accent;
         _grid.Columns[0].HeaderCell.Style.ForeColor = p.Muted;
+        _grid.Columns["group"].DefaultCellStyle.ForeColor = p.Muted;
+        _grid.Columns["group"].DefaultCellStyle.SelectionForeColor = p.Muted;
+        _grid.Columns["group"].HeaderCell.Style.ForeColor = p.Muted;
         _grid.Invalidate();
     }
 
@@ -675,18 +752,109 @@ public sealed class MainForm : Form
         }
 
         _ranked.Clear();
-        _grid.Rows.Clear();
         for (var i = 0; i < arr.Length; i++)
-        {
             _ranked.Add(new RankItem { Rank = i + 1, Text = arr[i] });
-            _grid.Rows.Add(i + 1, arr[i]);
-        }
-        _grid.ClearSelection();
+
+        RenderGrid();
 
         _resultCount = arr.Length;
         _resultTime = DateTime.Now.ToString("HH:mm:ss");
-        _lblResultHint.Text = L.F("ResultHintFmt", _resultCount, _resultTime);
-        _lblStatus.Text = L.F("StatusRankDoneFmt", arr.Length);
+        UpdateResultHint();
+        _lblStatus.Text = BuildRankDoneStatus(arr.Length);
+    }
+
+    // ───────────────────────── 分组 ─────────────────────────
+
+    private bool GroupingEnabled => _config.GroupEnabled;
+
+    private int GroupSize => GroupingEnabled ? Math.Max(2, (int)_numGroupSize.Value) : 1;
+
+    private void ToggleGrouping()
+    {
+        _config.GroupEnabled = !_config.GroupEnabled;
+        if (_config.GroupEnabled && _numGroupSize.Value < 2) _numGroupSize.Value = 2;
+        _config.GroupSize = Math.Max(2, (int)_numGroupSize.Value);
+        ThemeManager.SaveConfig(_config);
+
+        UpdateGroupControls();
+        ThemeGroupButton();
+        if (_ranked.Count == 0) return;
+        RenderGrid();
+        UpdateResultHint();
+        _lblStatus.Text = BuildRankDoneStatus(_ranked.Count);
+    }
+
+    private void UpdateGroupControls()
+    {
+        _btnGroupToggle.Text = L.T(GroupingEnabled ? "GroupToggleOn" : "GroupToggleOff");
+        _lblGroupSize.Enabled = GroupingEnabled;
+        _numGroupSize.Enabled = GroupingEnabled;
+        LayoutGroupBar();
+    }
+
+    private void ThemeGroupButton()
+    {
+        var p = _p;
+        if (GroupingEnabled)
+            _btnGroupToggle.SetColors(p.CardAlt, p.Text, p.GhostHover, p.Accent);
+        else
+            _btnGroupToggle.SetColors(p.Card, p.Muted, p.GhostHover, p.Border);
+    }
+
+    private void OnGroupSizeChanged()
+    {
+        var gs = Math.Max(2, (int)_numGroupSize.Value);
+        _config.GroupSize = gs;
+        if (!GroupingEnabled) return;
+        ThemeManager.SaveConfig(_config);
+
+        if (_ranked.Count == 0) return;
+        RenderGrid();
+        UpdateResultHint();
+        _lblStatus.Text = BuildRankDoneStatus(_ranked.Count);
+    }
+
+    private string BuildRankDoneStatus(int count)
+    {
+        var gs = GroupSize;
+        return gs > 1
+            ? L.F("StatusRankGroupDoneFmt", count, (count + gs - 1) / gs)
+            : L.F("StatusRankDoneFmt", count);
+    }
+
+    private void RenderGrid()
+    {
+        var gs = GroupSize;
+        var grouped = gs > 1;
+        _grid.Columns["group"].Visible = grouped;
+        _grid.Rows.Clear();
+        for (var i = 0; i < _ranked.Count; i++)
+        {
+            var groupText = grouped ? L.F("GroupFmt", i / gs + 1) : string.Empty;
+            _grid.Rows.Add(i + 1, groupText, _ranked[i].Text);
+        }
+        _grid.ClearSelection();
+    }
+
+    private void UpdateResultHint()
+    {
+        if (_ranked.Count == 0)
+        {
+            _lblResultHint.Text = L.T("NotGenerated");
+            return;
+        }
+        var gs = GroupSize;
+        _lblResultHint.Text = gs > 1
+            ? L.F("ResultHintGroupFmt", _ranked.Count, gs, (_ranked.Count + gs - 1) / gs, _resultTime)
+            : L.F("ResultHintFmt", _resultCount, _resultTime);
+    }
+
+    private void LayoutGroupBar()
+    {
+        _btnGroupToggle.SetBounds(0, 1, 148, 30);
+        var w = TextRenderer.MeasureText(_lblGroupSize.Text, _lblGroupSize.Font).Width;
+        _lblGroupSize.Location = new Point(160, 7);
+        _numGroupSize.SetBounds(160 + w + 8, 1, 78, 30);
     }
 
     private void ClearAll()
@@ -879,7 +1047,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Exporter.ExportDocx(_ranked, dlg.FileName);
+            Exporter.ExportDocx(_ranked, dlg.FileName, "随机排名结果", GroupSize);
             _lblStatus.Text = "✓ " + Path.GetFileName(dlg.FileName);
             AskOpen(dlg.FileName);
         }
@@ -906,7 +1074,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Exporter.ExportMarkdown(_ranked, dlg.FileName);
+            Exporter.ExportMarkdown(_ranked, dlg.FileName, groupSize: GroupSize);
             _lblStatus.Text = "✓ " + Path.GetFileName(dlg.FileName);
             AskOpen(dlg.FileName);
         }
@@ -933,7 +1101,7 @@ public sealed class MainForm : Form
 
         try
         {
-            Exporter.ExportCsv(_ranked, dlg.FileName);
+            Exporter.ExportCsv(_ranked, dlg.FileName, GroupSize);
             _lblStatus.Text = "✓ " + Path.GetFileName(dlg.FileName);
             AskOpen(dlg.FileName);
         }
@@ -1094,6 +1262,14 @@ public sealed class MainForm : Form
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Control && e.Alt && e.KeyCode == Keys.E)
+        {
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            ShowNextEasterEgg();
+            base.OnKeyDown(e);
+            return;
+        }
         if (e.Control && e.KeyCode == Keys.Enter)
         {
             e.Handled = true;
@@ -1101,6 +1277,14 @@ public sealed class MainForm : Form
             Rank();
         }
         base.OnKeyDown(e);
+    }
+
+    private void ShowNextEasterEgg()
+    {
+        _eggIndex = _eggIndex % 3 + 1;
+        var title = L.T("Egg" + _eggIndex + "Title");
+        var body = L.T("Egg" + _eggIndex + "Body");
+        MessageBox.Show(this, body, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

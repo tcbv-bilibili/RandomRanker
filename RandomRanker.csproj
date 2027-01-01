@@ -19,9 +19,9 @@
     <Copyright>唐县公交vlog-bilibili Copyright © 2026保留所有权利</Copyright>
     <AssemblyTitle>随机排名器</AssemblyTitle>
     <Description>随机打乱排名 · OCR 名单识别 · 摄像头拍照识别 · 深色/浅色主题 · 导出 Word/Markdown/CSV</Description>
-    <Version>1.2.1</Version>
-    <AssemblyVersion>1.2.1.0</AssemblyVersion>
-    <FileVersion>1.2.1.0 rc-1 Snapshot8</FileVersion>
-    <InformationalVersion>1.2.1.0 rc-1 Snapshot8</InformationalVersion>
+    <Version>1.2.3</Version>
+    <AssemblyVersion>1.2.3.0</AssemblyVersion>
+    <FileVersion>1.2.3.0 rc-1</FileVersion>
+    <InformationalVersion>1.2.3.0 rc-1</InformationalVersion>
   </PropertyGroup>
 </Project>

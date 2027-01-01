@@ -90,7 +90,7 @@ public sealed class ActivationForm : Form
         };
         _lblDesc = new Label
         {
-            Text = "• 一机一码：20 个独立 256 位激活码，每个激活码只能绑定一台设备\n• 个人主激活码：由作者设置，可在多台设备上使用\n• 激活完全离线完成，授权信息仅保存在本机",
+            Text = "• 一机一码：2000 个独立 256 位激活码，每个激活码只能绑定一台设备\n• 个人主激活码：由作者设置，可在多台设备上使用\n• 激活完全离线完成，授权信息仅保存在本机",
             Font = new Font("Microsoft YaHei UI", 9.2f),
             AutoSize = false,
             Size = new Size(588, 68),
@@ -157,10 +157,11 @@ public sealed class ActivationForm : Form
 
         _lblFoot = new Label
         {
-            Text = "激活码不区分连字符与空格 · 一机一码激活码仅可绑定一台电脑",
+            Text = "激活码不区分连字符与空格 · 一机一码激活码仅可绑定一台电脑，测试激活码可见Github相关页面，购买可联系3834078323@qq.com",
             Font = new Font("Microsoft YaHei UI", 8.5f),
-            AutoSize = true,
-            Location = new Point(36, 454),
+            AutoSize = false,
+            Size = new Size(588, 38),
+            Location = new Point(36, 448),
             BackColor = Color.Transparent
         };
 

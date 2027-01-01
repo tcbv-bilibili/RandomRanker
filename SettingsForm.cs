@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -11,7 +12,7 @@ namespace RandomRanker;
 public sealed class SettingsForm : Form
 {
     public const string BilibiliUrl = "https://space.bilibili.com/1266383513";
-    public const string BlogUrl = "https://sps.yy-gp.com/hin6i/i.html";
+    public const string BlogUrl = "https://sps.yy-gp.com/h3kcp/i.html";
 
     private static readonly string[] ThemeModes = { ThemeManager.ModeAuto, ThemeManager.ModeLight, ThemeManager.ModeDark };
 
@@ -24,9 +25,10 @@ public sealed class SettingsForm : Form
     private Label _lblTitle = null!, _lblSub = null!, _lblSecApp = null!, _lblTheme = null!, _lblLang = null!;
     private Label _lblSecWin = null!, _lblWinTitle = null!, _lblHint = null!, _lblSecAct = null!, _lblActState = null!;
     private Label _lblMachine = null!, _lblSecAbout = null!, _lblDescLinks = null!;
+    private Label _lblSecThanks = null!, _lblThanks = null!;
     private ThemedComboBox _cmbTheme = null!, _cmbLang = null!;
     private TextBox _txtTitle = null!, _txtMachine = null!;
-    private FlatButton _btnCopy = null!, _btnSave = null!, _btnCancel = null!;
+    private FlatButton _btnCopy = null!, _btnSave = null!, _btnCancel = null!, _btnDeactivate = null!;
     private Panel _content = null!, _titleBar = null!;
     private Label _tbIcon = null!, _tbTitle = null!;
     private CaptionButton _btnClose = null!;
@@ -34,14 +36,20 @@ public sealed class SettingsForm : Form
     private System.Windows.Forms.Timer _copyTimer = null!;
     private readonly IReadOnlyList<LangInfo> _langs = L.Languages;
     private bool _loading = true;
+    private readonly int _groupSize;
+    private readonly bool _groupEnabled;
 
     public SettingsForm(ThemeManager.Config current)
     {
+        _groupSize = current.GroupSize;
+        _groupEnabled = current.GroupEnabled;
         _result = new ThemeManager.Config
         {
             ThemeMode = current.ThemeMode,
             Language = current.Language,
-            WindowTitle = current.WindowTitle
+            WindowTitle = current.WindowTitle,
+            GroupEnabled = current.GroupEnabled,
+            GroupSize = current.GroupSize
         };
         _p = ThemeManager.Resolve(current.ThemeMode);
         _lic = LicenseManager.GetState();
@@ -69,7 +77,7 @@ public sealed class SettingsForm : Form
         Padding = new Padding(1);
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(720, 650);
+        ClientSize = new Size(720, 756);
         DoubleBuffered = true;
         AutoScaleMode = AutoScaleMode.Dpi;
 
@@ -183,6 +191,9 @@ public sealed class SettingsForm : Form
         };
         _copyTimer = new System.Windows.Forms.Timer { Interval = 1600 };
         _copyTimer.Tick += (_, _) => { _copyTimer.Stop(); _btnCopy.Text = L.T("BtnCopy"); };
+        _btnDeactivate = new FlatButton(L.T("BtnDeactivate")) { Location = new Point(554, 371), Size = new Size(126, 34) };
+        _btnDeactivate.Font = new Font("Microsoft YaHei UI", 9f);
+        _btnDeactivate.Click += (_, _) => OnDeactivate();
 
         // 关于与链接
         _lblSecAbout = SectionLabel("SecAbout", 24, 420);
@@ -197,21 +208,34 @@ public sealed class SettingsForm : Form
         _linkBili = MakeLink(L.T("BilibiliLink"), 28, 478, BilibiliUrl);
         _linkBlog = MakeLink(L.T("BlogLink"), 28, 504, BlogUrl);
 
+        // 鸣谢
+        _lblSecThanks = SectionLabel("SecThanks", 24, 540);
+        _lblThanks = new Label
+        {
+            Text = L.T("ThanksBody"),
+            Font = new Font("Microsoft YaHei UI", 9f),
+            AutoSize = false,
+            Size = new Size(660, 104),
+            Location = new Point(28, 572),
+            BackColor = Color.Transparent
+        };
+
         // 底部按钮
-        _btnSave = new FlatButton(L.T("BtnSave")) { Location = new Point(416, 548), Size = new Size(140, 44) };
+        _btnSave = new FlatButton(L.T("BtnSave")) { Location = new Point(416, 690), Size = new Size(140, 44) };
         _btnSave.Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
-        _btnCancel = new FlatButton(L.T("BtnCancel")) { Location = new Point(568, 548), Size = new Size(128, 44) };
+        _btnCancel = new FlatButton(L.T("BtnCancel")) { Location = new Point(568, 690), Size = new Size(128, 44) };
         _btnSave.Click += (_, _) => OnSave();
         _btnCancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
 
-        _content = new Panel { Location = new Point(1, 37), Size = new Size(718, 612) };
+        _content = new Panel { Location = new Point(1, 37), Size = new Size(718, 718) };
         _content.Controls.AddRange(new Control[]
         {
             _lblTitle, _lblSub,
             _lblSecApp, _lblTheme, _cmbTheme, _lblLang, _cmbLang,
             _lblSecWin, _lblWinTitle, _txtTitle, _lblHint,
-            _lblSecAct, _lblActState, _lblMachine, _txtMachine, _btnCopy,
+            _lblSecAct, _lblActState, _lblMachine, _txtMachine, _btnCopy, _btnDeactivate,
             _lblSecAbout, _lblDescLinks, _linkBili, _linkBlog,
+            _lblSecThanks, _lblThanks,
             _btnSave, _btnCancel
         });
         Controls.AddRange(new Control[] { _content, _titleBar, _btnClose });
@@ -281,6 +305,43 @@ public sealed class SettingsForm : Form
             ? L.T("ActivatedMaster")
             : L.F("ActivatedCodeFmt", _lic.CodeIndex.ToString("D2"));
         _txtMachine.Text = _lic.MachineIdShort;
+        _btnDeactivate.Visible = _lic.Activated;
+    }
+
+    private void OnDeactivate()
+    {
+        if (MessageBox.Show(this, L.T("DeactivateConfirm"), L.T("DeactivateTitle"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            return;
+
+        if (!LicenseManager.Deactivate(out var err))
+        {
+            MessageBox.Show(this, L.F("DeactivateFailedFmt", err), L.T("DeactivateTitle"),
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        MessageBox.Show(this, L.T("DeactivateDone"), L.T("DeactivateTitle"),
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        RestartApp();
+    }
+
+    private void RestartApp()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exe))
+            {
+                Process.Start(new ProcessStartInfo(exe)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(exe) ?? string.Empty
+                });
+            }
+        }
+        catch { }
+        Application.Exit();
     }
 
     private void OnSave()
@@ -293,7 +354,9 @@ public sealed class SettingsForm : Form
         {
             ThemeMode = ThemeModes[Math.Max(0, _cmbTheme.SelectedIndex)],
             Language = lang.Code,
-            WindowTitle = title
+            WindowTitle = title,
+            GroupEnabled = _groupEnabled,
+            GroupSize = _groupSize
         };
         DialogResult = DialogResult.OK;
         Close();
@@ -318,8 +381,9 @@ public sealed class SettingsForm : Form
         _lblSub.ForeColor = p.Muted;
         _lblHint.ForeColor = p.Muted;
         _lblDescLinks.ForeColor = p.Muted;
+        _lblThanks.ForeColor = p.Muted;
 
-        foreach (var sec in new[] { _lblSecApp, _lblSecWin, _lblSecAct, _lblSecAbout })
+        foreach (var sec in new[] { _lblSecApp, _lblSecWin, _lblSecAct, _lblSecAbout, _lblSecThanks })
             sec.ForeColor = p.Accent;
 
         _lblActState.ForeColor = _lic.IsMaster ? p.Accent : p.Success;
@@ -339,6 +403,7 @@ public sealed class SettingsForm : Form
         _txtMachine.BackColor = p.CardAlt;
 
         _btnCopy.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
+        _btnDeactivate.SetColors(p.Card, p.Danger, p.GhostHover, p.Border);
         _btnCancel.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
         _btnSave.SetColors(p.Accent, Color.White, p.AccentHover);
 

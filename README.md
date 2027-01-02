@@ -37,7 +37,7 @@ Download `RandomRanker-v1.2.12.exe` from the **Releases** page — a single port
 
 ## 运行环境 · Requirements
 
-- Windows 10 / 11（64 位）
+- Windows 10 / 11（64 位） Windows 10（32位） Windows 10 S/Windows 11 ARM
 - 全程离线可用，无需联网
 
 ## 从源码构建 · Build from Source

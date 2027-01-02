@@ -14,7 +14,7 @@ public sealed class SettingsForm : Form
     public const string BilibiliUrl = "https://space.bilibili.com/1266383513";
     public const string BlogUrl = "https://sps.yy-gp.com/h3kcp/i.html";
 
-    private static readonly string[] ThemeModes = { ThemeManager.ModeAuto, ThemeManager.ModeLight, ThemeManager.ModeDark };
+    private static readonly string[] ThemeModes = ThemeManager.Options.Select(o => o.Mode).ToArray();
 
     private ThemeManager.Config _result;
     public ThemeManager.Config Result => _result;
@@ -29,6 +29,7 @@ public sealed class SettingsForm : Form
     private ThemedComboBox _cmbTheme = null!, _cmbLang = null!;
     private TextBox _txtTitle = null!, _txtMachine = null!;
     private FlatButton _btnCopy = null!, _btnSave = null!, _btnCancel = null!, _btnDeactivate = null!;
+    private FlatButton _btnAboutApp = null!, _btnAboutUs = null!;
     private Panel _content = null!, _titleBar = null!;
     private Label _tbIcon = null!, _tbTitle = null!;
     private CaptionButton _btnClose = null!;
@@ -133,8 +134,11 @@ public sealed class SettingsForm : Form
         // 外观
         _lblSecApp = SectionLabel("SecAppearance", 24, 96);
         _lblTheme = new Label { Text = L.T("LblTheme"), AutoSize = true, Location = new Point(28, 133), BackColor = Color.Transparent };
-        _cmbTheme = MakeCombo(196, 126, 260);
-        _cmbTheme.Items.AddRange(new object[] { L.T("ThemeAuto"), L.T("ThemeLight"), L.T("ThemeDark") });
+        _cmbTheme = MakeCombo(196, 126, 300);
+        _cmbTheme.MaxDropDownItems = 16;
+        _cmbTheme.IntegralHeight = false;
+        _cmbTheme.DropDownHeight = 430;
+        _cmbTheme.Items.AddRange(ThemeManager.Options.Select(o => (object)L.T(o.NameKey)).ToArray());
         _lblLang = new Label { Text = L.T("LblLanguage"), AutoSize = true, Location = new Point(28, 175), BackColor = Color.Transparent };
         _cmbLang = MakeCombo(196, 168, 380);
         _cmbLang.MaxDropDownItems = 16;
@@ -208,6 +212,13 @@ public sealed class SettingsForm : Form
         _linkBili = MakeLink(L.T("BilibiliLink"), 28, 478, BilibiliUrl);
         _linkBlog = MakeLink(L.T("BlogLink"), 28, 504, BlogUrl);
 
+        _btnAboutApp = new FlatButton(L.T("BtnAboutApp")) { Location = new Point(404, 472), Size = new Size(148, 38) };
+        _btnAboutApp.Font = new Font("Microsoft YaHei UI", 9.5f);
+        _btnAboutApp.Click += (_, _) => AboutForm.ShowApp(this, _p);
+        _btnAboutUs = new FlatButton(L.T("BtnAboutUs")) { Location = new Point(560, 472), Size = new Size(128, 38) };
+        _btnAboutUs.Font = new Font("Microsoft YaHei UI", 9.5f);
+        _btnAboutUs.Click += (_, _) => AboutForm.ShowTeam(this, _p);
+
         // 鸣谢
         _lblSecThanks = SectionLabel("SecThanks", 24, 540);
         _lblThanks = new Label
@@ -215,8 +226,8 @@ public sealed class SettingsForm : Form
             Text = L.T("ThanksBody"),
             Font = new Font("Microsoft YaHei UI", 9f),
             AutoSize = false,
-            Size = new Size(660, 104),
-            Location = new Point(28, 572),
+            Size = new Size(660, 114),
+            Location = new Point(28, 568),
             BackColor = Color.Transparent
         };
 
@@ -234,7 +245,7 @@ public sealed class SettingsForm : Form
             _lblSecApp, _lblTheme, _cmbTheme, _lblLang, _cmbLang,
             _lblSecWin, _lblWinTitle, _txtTitle, _lblHint,
             _lblSecAct, _lblActState, _lblMachine, _txtMachine, _btnCopy, _btnDeactivate,
-            _lblSecAbout, _lblDescLinks, _linkBili, _linkBlog,
+            _lblSecAbout, _lblDescLinks, _linkBili, _linkBlog, _btnAboutApp, _btnAboutUs,
             _lblSecThanks, _lblThanks,
             _btnSave, _btnCancel
         });
@@ -406,6 +417,8 @@ public sealed class SettingsForm : Form
         _btnDeactivate.SetColors(p.Card, p.Danger, p.GhostHover, p.Border);
         _btnCancel.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
         _btnSave.SetColors(p.Accent, Color.White, p.AccentHover);
+        _btnAboutApp.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
+        _btnAboutUs.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
 
         foreach (var link in new[] { _linkBili, _linkBlog })
         {

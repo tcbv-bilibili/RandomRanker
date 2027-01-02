@@ -150,6 +150,93 @@ public sealed class CardPanel : Panel
     }
 }
 
+/// <summary>主题背景插画面板：圆角裁切、等比铺满，底部渐变与主题名角标。</summary>
+public sealed class ThemeArtPanel : Control
+{
+    private Image? _art;
+    public Image? Art
+    {
+        get => _art;
+        set { _art = value; Visible = value != null; Invalidate(); }
+    }
+    public Color BorderColor { get; set; } = Color.FromArgb(48, 54, 61);
+    public Color AccentColor { get; set; } = Color.FromArgb(99, 102, 241);
+    public Color CardColor { get; set; } = Color.FromArgb(22, 27, 34);
+    public bool IsDark { get; set; } = true;
+    public string Caption { get; set; } = string.Empty;
+    public int Radius { get; set; } = 16;
+
+    public ThemeArtPanel()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw |
+                 ControlStyles.SupportsTransparentBackColor, true);
+        BackColor = Color.Transparent;
+    }
+
+    private static Color Mix(Color a, Color b, float t) => Color.FromArgb(
+        (int)Math.Round(a.R + (b.R - a.R) * t),
+        (int)Math.Round(a.G + (b.G - a.G) * t),
+        (int)Math.Round(a.B + (b.B - a.B) * t));
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Width < 4 || Height < 4) return;
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+        var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var path = Gfx.Round(rect, Radius);
+
+        // 底色：主色与卡片色的竖向渐变，图片取不到时也有完整观感
+        var top = Mix(CardColor, AccentColor, IsDark ? 0.32f : 0.18f);
+        using (var bg = new LinearGradientBrush(new Rectangle(0, 0, Width, Height + 1), top, CardColor, 90f))
+            g.FillPath(bg, path);
+
+        if (_art != null)
+        {
+            g.SetClip(path);
+            var ia = _art.Width / (float)_art.Height;
+            var pa = Width / (float)Height;
+            RectangleF src;
+            if (ia > pa)
+            {
+                // 图片比面板更宽：裁两侧，人物/主体居中
+                var sw = _art.Height * pa;
+                src = new RectangleF((_art.Width - sw) / 2f, 0, sw, _art.Height);
+            }
+            else
+            {
+                // 图片比面板更窄：裁上下，保留偏上位置以突出人物面部
+                var sh = _art.Width / pa;
+                src = new RectangleF(0, (_art.Height - sh) * 0.16f, _art.Width, sh);
+            }
+            g.DrawImage(_art, new RectangleF(0, 0, Width, Height), src, GraphicsUnit.Pixel);
+
+            // 底部暗角，确保标题文字清晰
+            var shadeH = Math.Min(110, Math.Max(64, Height / 5));
+            var shadeRect = new Rectangle(0, Height - shadeH, Width, shadeH);
+            using (var shade = new LinearGradientBrush(shadeRect,
+                       Color.FromArgb(0, 0, 0, 0), Color.FromArgb(190, 0, 0, 0), 90f))
+                g.FillRectangle(shade, shadeRect);
+            g.ResetClip();
+        }
+
+        using (var pen = new Pen(BorderColor, 1.2f))
+            g.DrawPath(pen, path);
+
+        if (!string.IsNullOrWhiteSpace(Caption))
+        {
+            using var font = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold);
+            var tr = new Rectangle(14, Height - 40, Width - 28, 26);
+            TextRenderer.DrawText(g, Caption, font, tr, Color.White,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+    }
+}
+
 /// <summary>带圆角描边的多行输入框容器（TextBox 本体无边框）。</summary>
 public sealed class InputBox : Panel
 {

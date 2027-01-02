@@ -34,7 +34,8 @@ public sealed class MainForm : Form
     private Panel _header = null!, _bottom = null!, _inputHeader = null!, _inputFooter = null!, _resultHeader = null!;
     private FlatButton _btnRank = null!, _btnOcr = null!, _btnCamera = null!, _btnClear = null!;
     private FlatButton _btnDocx = null!, _btnMd = null!, _btnCsv = null!, _btnSettings = null!;
-    private FlatButton _btnThemeAuto = null!, _btnThemeLight = null!, _btnThemeDark = null!;
+    private TableLayoutPanel _main = null!;
+    private ThemeArtPanel _themeArt = null!;
     private CaptionButton _capMin = null!, _capMax = null!, _capClose = null!;
     private Rectangle _normalBounds = Rectangle.Empty;
     private FormWindowState _lastWindowState = FormWindowState.Normal;
@@ -180,15 +181,8 @@ public sealed class MainForm : Form
             BackColor = Color.Transparent
         };
 
-        _btnThemeAuto = MakeSmallButton(88);
-        _btnThemeLight = MakeSmallButton(60);
-        _btnThemeDark = MakeSmallButton(60);
         _btnSettings = MakeSmallButton(84);
         _btnSettings.Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold);
-
-        _btnThemeAuto.Click += (_, _) => SetThemeMode(ThemeManager.ModeAuto);
-        _btnThemeLight.Click += (_, _) => SetThemeMode(ThemeManager.ModeLight);
-        _btnThemeDark.Click += (_, _) => SetThemeMode(ThemeManager.ModeDark);
         _btnSettings.Click += (_, _) => OpenSettings();
 
         _capMin = new CaptionButton(CaptionButton.Glyph.Minimize);
@@ -200,7 +194,7 @@ public sealed class MainForm : Form
 
         _header.Controls.AddRange(new Control[]
         {
-            _lblBadge, _lblTitle, _lblSubtitle, _btnThemeAuto, _btnThemeLight, _btnThemeDark, _btnSettings,
+            _lblBadge, _lblTitle, _lblSubtitle, _btnSettings,
             _capMin, _capMax, _capClose
         });
         _capMin.BringToFront();
@@ -217,9 +211,16 @@ public sealed class MainForm : Form
             };
         }
 
-        // 隐藏彩蛋：连续点击左上角 🏆 图标 7 次，依次展示三条彩蛋（Ctrl+Alt+E 也可触发）
+        // 隐藏彩蛋：连续点击左上角 🏆 图标 7 次（或 Ctrl+Alt+E）依次展示普通彩蛋（1/3 ~ 3/3）
+        // 专属彩蛋：右键点击 🏆 图标（或 Ctrl+Alt+H）
         _lblBadge.MouseDown += (_, e) =>
         {
+            if (e.Button == MouseButtons.Right)
+            {
+                _badgeClickCount = 0;
+                BeginInvoke(new Action(ShowSpecialEgg));
+                return;
+            }
             if (e.Button != MouseButtons.Left) return;
             _badgeClickCount++;
             if (_badgeClickCount >= 7)
@@ -234,15 +235,15 @@ public sealed class MainForm : Form
         _header.Resize += (_, _) => LayoutHeaderButtons();
 
         // ── 主体：左输入 / 右结果 ──
-        var main = new TableLayoutPanel
+        _main = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(24, 2, 24, 2),
             ColumnCount = 2,
             RowCount = 1
         };
-        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
-        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
+        _main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
+        _main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
 
         // 左卡片
         _cardInput = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 10, 4), Padding = new Padding(16) };
@@ -413,8 +414,8 @@ public sealed class MainForm : Form
         _cardResult.Controls.Add(_groupBar);
         _cardResult.Controls.Add(_resultHeader);
 
-        main.Controls.Add(_cardInput, 0, 0);
-        main.Controls.Add(_cardResult, 1, 0);
+        _main.Controls.Add(_cardInput, 0, 0);
+        _main.Controls.Add(_cardResult, 1, 0);
 
         // ── 底部操作栏 ──
         _bottom = new Panel { Dock = DockStyle.Bottom, Height = 90 };
@@ -444,11 +445,14 @@ public sealed class MainForm : Form
         _bottom.Controls.AddRange(new Control[] { _btnRank, _btnDocx, _btnMd, _btnCsv, _lblStatus });
         _bottom.Resize += (_, _) => LayoutStatus();
 
-        Controls.Add(main);
+        _themeArt = new ThemeArtPanel { Visible = false };
+        Controls.Add(_main);
         Controls.Add(_bottom);
         Controls.Add(_header);
+        Controls.Add(_themeArt);
+        _themeArt.BringToFront();
 
-        Resize += (_, _) => { LayoutHeaderButtons(); LayoutStatus(); };
+        Resize += (_, _) => { LayoutHeaderButtons(); LayoutStatus(); LayoutThemeArt(); };
         DragEnter += OnDragEnterFiles;
         DragDrop += OnDragDropFiles;
 
@@ -462,6 +466,30 @@ public sealed class MainForm : Form
 
     private static int MeasureText(string text, Font font) => TextRenderer.MeasureText(text, font).Width;
 
+    private void LayoutThemeArt()
+    {
+        if (_themeArt == null || _main == null) return;
+        var show = _themeArt.Art != null;
+        if (show)
+        {
+            const int artW = 236;
+            var x = Math.Max(24, ClientSize.Width - 24 - artW);
+            var y = _header.Bottom + 6;
+            var h = Math.Max(140, _bottom.Top - y - 6);
+            _themeArt.SetBounds(x, y, artW, h);
+            _themeArt.Visible = true;
+            _themeArt.BringToFront();
+            var padding = new Padding(24, 2, 24 + artW + 18, 2);
+            if (_main.Padding != padding) _main.Padding = padding;
+        }
+        else
+        {
+            _themeArt.Visible = false;
+            var padding = new Padding(24, 2, 24, 2);
+            if (_main.Padding != padding) _main.Padding = padding;
+        }
+    }
+
     private void LayoutHeaderButtons()
     {
         // 右上角：Win11 风格的最小化 / 最大化 / 关闭按钮（46×32）
@@ -470,18 +498,9 @@ public sealed class MainForm : Form
         _capMax.SetBounds(_header.Width - capW * 2, 0, capW, capH);
         _capMin.SetBounds(_header.Width - capW * 3, 0, capW, capH);
 
-        const int gap = 6, y = 46, h = 30;
-        var wAuto = Math.Max(60, MeasureText(_btnThemeAuto.Text, _btnThemeAuto.Font) + 24);
-        var wLight = Math.Max(52, MeasureText(_btnThemeLight.Text, _btnThemeLight.Font) + 24);
-        var wDark = Math.Max(52, MeasureText(_btnThemeDark.Text, _btnThemeDark.Font) + 24);
+        const int y = 46, h = 30;
         var wSet = Math.Max(74, MeasureText(_btnSettings.Text, _btnSettings.Font) + 26);
-
-        var total = wAuto + wLight + wDark + wSet + gap * 3;
-        var x = Math.Max(68, _header.Width - 24 - total);
-
-        _btnThemeAuto.SetBounds(x, y, wAuto, h); x += wAuto + gap;
-        _btnThemeLight.SetBounds(x, y, wLight, h); x += wLight + gap;
-        _btnThemeDark.SetBounds(x, y, wDark, h); x += wDark + gap + 6;
+        var x = Math.Max(68, _header.Width - 24 - wSet);
         _btnSettings.SetBounds(x, y, wSet, h);
     }
 
@@ -530,7 +549,10 @@ public sealed class MainForm : Form
     private string BuildWindowTitle()
     {
         var custom = (_config.WindowTitle ?? string.Empty).Trim();
-        return custom.Length > 0 ? custom : L.T("AppName") + " v1.2.1";
+        if (custom.Length > 0) return custom;
+        var v = typeof(MainForm).Assembly.GetName().Version;
+        var ver = v == null ? string.Empty : $" v{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
+        return L.T("AppName") + ver;
     }
 
     private void ApplyLanguage()
@@ -550,9 +572,6 @@ public sealed class MainForm : Form
         _btnDocx.Text = L.T("BtnDocx");
         _btnMd.Text = L.T("BtnMd");
         _btnCsv.Text = L.T("BtnCsv");
-        _btnThemeAuto.Text = L.T("ThemeAuto");
-        _btnThemeLight.Text = L.T("ThemeLight");
-        _btnThemeDark.Text = L.T("ThemeDark");
         _btnSettings.Text = "⚙ " + L.T("BtnSettings");
         _grid.Columns["rank"].HeaderText = L.T("ColRank");
         _grid.Columns["group"].HeaderText = L.T("ColGroup");
@@ -578,13 +597,6 @@ public sealed class MainForm : Form
     }
 
     // ───────────────────────── 主题 ─────────────────────────
-
-    private void SetThemeMode(string mode)
-    {
-        _config.ThemeMode = mode;
-        ThemeManager.SaveConfig(_config);
-        ApplyTheme();
-    }
 
     private void OpenSettings()
     {
@@ -655,23 +667,22 @@ public sealed class MainForm : Form
         _btnMd.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
         _btnCsv.SetColors(p.Card, p.Text, p.GhostHover, p.Border);
 
-        ThemeToggle(_btnThemeAuto, _config.ThemeMode == ThemeManager.ModeAuto);
-        ThemeToggle(_btnThemeLight, _config.ThemeMode == ThemeManager.ModeLight);
-        ThemeToggle(_btnThemeDark, _config.ThemeMode == ThemeManager.ModeDark);
         _btnSettings.SetColors(p.CardAlt, p.Text, p.GhostHover, p.Border);
+        _themeArt.Art = ThemeArt.Get(_config.ThemeMode);
+        _themeArt.BorderColor = p.Accent;
+        _themeArt.AccentColor = p.Accent;
+        _themeArt.CardColor = p.Card;
+        _themeArt.IsDark = p.IsDark;
+        _themeArt.Caption = _themeArt.Art != null ? ThemeManager.DisplayName(_config.ThemeMode) : string.Empty;
+
         ThemeGroupButton();
 
         _lblStatus.ForeColor = p.Muted;
 
         ResumeLayout(true);
+        LayoutThemeArt();
         ApplyWindowChrome();
         Invalidate(true);
-    }
-
-    private void ThemeToggle(FlatButton b, bool active)
-    {
-        if (active) b.SetColors(_p.CardAlt, _p.Text, _p.GhostHover, _p.Accent);
-        else b.SetColors(_p.Card, _p.Muted, _p.GhostHover, _p.Border);
     }
 
     private void ApplyWindowChrome()
@@ -1270,6 +1281,14 @@ public sealed class MainForm : Form
             base.OnKeyDown(e);
             return;
         }
+        if (e.Control && e.Alt && e.KeyCode == Keys.H)
+        {
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            ShowSpecialEgg();
+            base.OnKeyDown(e);
+            return;
+        }
         if (e.Control && e.KeyCode == Keys.Enter)
         {
             e.Handled = true;
@@ -1285,6 +1304,11 @@ public sealed class MainForm : Form
         var title = L.T("Egg" + _eggIndex + "Title");
         var body = L.T("Egg" + _eggIndex + "Body");
         MessageBox.Show(this, body, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void ShowSpecialEgg()
+    {
+        MessageBox.Show(this, L.T("Egg4Body"), L.T("Egg4Title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
